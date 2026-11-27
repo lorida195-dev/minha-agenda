@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a1f2e" />
+  <meta name="description" content="Agenda automatizada com notificações" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Minha Agenda" />
+  <title>Minha Agenda</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1219;
+      --surface:   #181d29;
+      --card:      #1e2535;
+      --border:    #2a3147;
+      --accent:    #4f8ef7;
+      --accent2:   #a78bfa;
+      --green:     #34d399;
+      --orange:    #fb923c;
+      --red:       #f87171;
+      --text:      #e8eaf0;
+      --muted:     #7a8299;
+      --radius:    14px;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overscroll-behavior: none;
+    }
+
+    /* ── LAYOUT ── */
+    #app { display: flex; flex-direction: column; height: 100dvh; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 18px;
+    }
+    .logo-text { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+    .logo-sub { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+    #notif-btn {
+      background: none; border: 1.5px solid var(--border);
+      color: var(--muted); padding: 8px 14px; border-radius: 9px;
+      font-family: inherit; font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: all .2s;
+    }
+    #notif-btn:hover { border-color: var(--accent); color: var(--accent); }
+    #notif-btn.active { border-color: var(--green); color: var(--green); background: #34d39918; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .tab {
+      flex: 1; padding: 12px; text-align: center;
+      font-size: 13px; font-weight: 500; color: var(--muted);
+      cursor: pointer; border-bottom: 2.5px solid transparent;
+      transition: all .2s; user-select: none;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* ── MAIN ── */
+    main { flex: 1; overflow-y: auto; padding: 20px; }
+
+    /* ── TODAY STRIP ── */
+    .today-strip {
+      background: linear-gradient(135deg, #1e2a4a, #221e3a);
+      border: 1px solid #2e3a5c;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .today-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 1px; }
+    .today-date { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .today-count { font-size: 13px; color: var(--accent); font-weight: 500; }
+
+    /* ── SECTION HEADER ── */
+    .section-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+    }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+    /* ── COMPROMISE CARD ── */
+    .comp-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .comp-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex; align-items: flex-start; gap: 14px;
+      transition: border-color .2s;
+      position: relative; overflow: hidden;
+    }
+    .comp-card::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--accent);
+      border-radius: 3px 0 0 3px;
+    }
+    .comp-card.priority-alta::before { background: var(--red); }
+    .comp-card.priority-media::before { background: var(--orange); }
+    .comp-card.priority-baixa::before { background: var(--green); }
+    .comp-card.done { opacity: .45; }
+    .comp-card:hover { border-color: #3a4560; }
+
+    .comp-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px; font-weight: 500;
+      color: var(--muted); min-width: 48px; padding-top: 2px;
+    }
+    .comp-body { flex: 1; }
+    .comp-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .comp-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .comp-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px; padding: 3px 8px; border-radius: 6px;
+      font-family: 'DM Mono', monospace;
+      background: #2a3147; color: var(--muted);
+    }
+    .tag.cat-licitacao { background: #1e2f4a; color: #60a5fa; }
+    .tag.cat-producao  { background: #1a2e2a; color: #34d399; }
+    .tag.cat-reuniao   { background: #2e1e3a; color: #a78bfa; }
+    .tag.cat-pessoal   { background: #2e2a1e; color: #fb923c; }
+
+    .comp-actions { display: flex; gap: 8px; align-items: flex-start; }
+    .btn-icon {
+      background: none; border: 1px solid var(--border);
+      color: var(--muted); width: 32px; height: 32px;
+      border-radius: 8px; cursor: pointer; display: grid; place-items: center;
+      font-size: 14px; transition: all .15s; flex-shrink: 0;
+    }
+    .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-icon.done-btn:hover { border-color: var(--green); color: var(--green); }
+    .btn-icon.del-btn:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      text-align: center; padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .empty-text { font-size: 14px; line-height: 1.6; }
+
+    /* ── FAB ── */
+    #fab {
+      position: fixed; bottom: 24px; right: 20px;
+      width: 56px; height: 56px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 18px;
+      color: #fff; font-size: 26px; cursor: pointer;
+      display: grid; place-items: center;
+      box-shadow: 0 8px 24px #4f8ef740;
+      transition: transform .15s, box-shadow .15s;
+      z-index: 100;
+    }
+    #fab:hover { transform: scale(1.08); box-shadow: 0 12px 32px #4f8ef760; }
+
+    /* ── MODAL ── */
+    .modal-bg {
+      display: none; position: fixed; inset: 0;
+      background: #00000090; backdrop-filter: blur(4px);
+      z-index: 200; align-items: flex-end;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 36px;
+      width: 100%; max-width: 560px; margin: 0 auto;
+      animation: slideUp .25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } }
+
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+    input, select, textarea {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 12px 14px;
+      font-family: inherit; font-size: 15px;
+      transition: border-color .2s; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 72px; }
+    select option { background: var(--card); }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-cancel {
+      flex: 1; padding: 14px; border-radius: 12px;
+      background: none; border: 1px solid var(--border);
+      color: var(--muted); font-family: inherit; font-size: 15px;
+      cursor: pointer; transition: all .2s;
+    }
+    .btn-cancel:hover { border-color: var(--text); color: var(--text); }
+    .btn-save {
+      flex: 2; padding: 14px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; color: #fff; font-family: inherit;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: opacity .2s;
+    }
+    .btn-save:hover { opacity: .88; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); padding: 12px 20px; border-radius: 12px;
+      font-size: 14px; font-weight: 500;
+      opacity: 0; transition: all .3s; z-index: 300;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── VIEW: CALENDAR ── */
+    #view-calendar { display: none; }
+    #view-calendar.active { display: block; }
+    #view-list.active { display: block; }
+    #view-list { display: none; }
+    #view-settings { display: none; }
+    #view-settings.active { display: block; }
+
+    /* ── CALENDAR GRID ── */
+    .cal-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .cal-month { font-size: 18px; font-weight: 700; }
+    .cal-btn {
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); width: 36px; height: 36px;
+      border-radius: 10px; cursor: pointer; font-size: 16px;
+      display: grid; place-items: center; transition: all .15s;
+    }
+    .cal-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      margin-bottom: 6px;
+    }
+    .cal-wd { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 0; font-family: 'DM Mono', monospace; }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day {
+      aspect-ratio: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      border-radius: 10px; cursor: pointer; position: relative;
+      font-size: 14px; font-weight: 500; transition: background .15s;
+    }
+    .cal-day:hover { background: var(--card); }
+    .cal-day.today { background: var(--accent); color: #fff; }
+    .cal-day.today:hover { background: var(--accent); }
+    .cal-day.other-month { color: var(--border); }
+    .cal-day.selected { outline: 2px solid var(--accent2); }
+    .cal-dot {
+      position: absolute; bottom: 4px;
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--accent2);
+    }
+
+    .cal-events { margin-top: 20px; }
+
+    /* ── SETTINGS ── */
+    .settings-section { margin-bottom: 24px; }
+    .settings-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+    .settings-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+    }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-row-label { font-size: 14px; font-weight: 500; }
+    .settings-row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .toggle {
+      width: 44px; height: 24px; background: var(--border);
+      border-radius: 12px; cursor: pointer; position: relative;
+      transition: background .2s; flex-shrink: 0;
+    }
+    .toggle.on { background: var(--accent); }
+    .toggle::after {
+      content: ''; position: absolute;
+      width: 18px; height: 18px; background: #fff;
+      border-radius: 50%; top: 3px; left: 3px;
+      transition: transform .2s;
+    }
+    .toggle.on::after { transform: translateX(20px); }
+
+    .antecip-select {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 6px 10px;
+      font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+
+    @media (max-width: 400px) {
+      .form-row { grid-template-columns: 1fr; }
+      .today-date { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📅</div>
+      <div>
+        <div class="logo-text">Minha Agenda</div>
+        <div class="logo-sub">AUTOMATIZADA</div>
+      </div>
+    </div>
+    <button id="notif-btn" onclick="toggleNotifications()">🔔 Ativar alertas</button>
+  </header>
+
+  <nav class="tabs">
+    <div class="tab active" onclick="switchTab('list')">📋 Agenda</div>
+    <div class="tab" onclick="switchTab('calendar')">🗓 Calendário</div>
+    <div class="tab" onclick="switchTab('settings')">⚙️ Config.</div>
+  </nav>
+
+  <main>
+    <!-- LIST VIEW -->
+    <div id="view-list" class="active">
+      <div class="today-strip">
+        <div>
+          <div class="today-label">Hoje</div>
+          <div class="today-date" id="today-label">—</div>
+        </div>
+        <div class="today-count" id="today-count">0 compromissos</div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Próximos compromissos</span>
+      </div>
+      <div class="comp-list" id="comp-list"></div>
+    </div>
+
+    <!-- CALENDAR VIEW -->
+    <div id="view-calendar">
+      <div class="cal-nav">
+        <button class="cal-btn" onclick="changeMonth(-1)">‹</button>
+        <div class="cal-month" id="cal-month-label"></div>
+        <button class="cal-btn" onclick="changeMonth(1)">›</button>
+      </div>
+      <div class="cal-weekdays">
+        <div class="cal-wd">D</div><div class="cal-wd">S</div>
+        <div class="cal-wd">T</div><div class="cal-wd">Q</div>
+        <div class="cal-wd">Q</div><div class="cal-wd">S</div>
+        <div class="cal-wd">S</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-events">
+        <div class="section-header">
+          <span class="section-title" id="cal-events-label">Compromissos do dia</span>
+        </div>
+        <div class="comp-list" id="cal-comp-list"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div id="view-settings">
+      <div class="settings-section">
+        <div class="settings-title">Notificações</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Notificações push</div>
+              <div class="settings-row-sub">Alertas nativos no celular</div>
+            </div>
+            <div class="toggle" id="toggle-notif" onclick="toggleNotifications()"></div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Antecedência do alerta</div>
+              <div class="settings-row-sub">Quanto antes avisar</div>
+            </div>
+            <select class="antecip-select" id="antecip-select" onchange="saveSettings()">
+              <option value="5">5 min</option>
+              <option value="10" selected>10 min</option>
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="60">1 hora</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Alerta no dia anterior</div>
+              <div class="settings-row-sub">Lembrete às 20h do dia anterior</div>
+            </div>
+            <div class="toggle" id="toggle-prev" onclick="togglePrev()"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">Dados</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Exportar compromissos</div>
+              <div class="settings-row-sub">Baixar arquivo JSON</div>
+            </div>
+            <button class="btn-icon" onclick="exportData()" title="Exportar">⬇️</button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Total de compromissos</div>
+              <div class="settings-row-sub" id="stats-count">0 cadastrados</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">Instalar no celular</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">📱 Android (Chrome)</div>
+              <div class="settings-row-sub">Menu ⋮ → "Adicionar à tela inicial"</div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">🍎 iPhone (Safari)</div>
+              <div class="settings-row-sub">Botão compartilhar → "Adicionar à Tela de Início"</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- FAB -->
+<button id="fab" onclick="openModal()" title="Novo compromisso">＋</button>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="closeModalBg(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Novo Compromisso</div>
+    <div class="form-group">
+      <label>Título *</label>
+      <input type="text" id="f-title" placeholder="Ex: Reunião com fornecedor" maxlength="80" />
+    </div>
+    <div class="form-group">
+      <label>Descrição</label>
+      <textarea id="f-desc" placeholder="Detalhes, local, link da reunião..."></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Data *</label>
+        <input type="date" id="f-date" />
+      </div>
+      <div class="form-group">
+        <label>Hora *</label>
+        <input type="time" id="f-time" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Categoria</label>
+        <select id="f-cat">
+          <option value="licitacao">📄 Licitação</option>
+          <option value="producao">🏭 Produção</option>
+          <option value="reuniao">🤝 Reunião</option>
+          <option value="pessoal">👤 Pessoal</option>
+          <option value="outro">📌 Outro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Prioridade</label>
+        <select id="f-prio">
+          <option value="baixa">🟢 Baixa</option>
+          <option value="media" selected>🟡 Média</option>
+          <option value="alta">🔴 Alta</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveComp()">Salvar compromisso</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── STATE ──
+let comps = JSON.parse(localStorage.getItem('comps') || '[]');
+let settings = JSON.parse(localStorage.getItem('agenda-settings') || '{"antecip":10,"prevDay":false,"notifOn":false}');
+let calDate = new Date();
+let selectedCalDay = null;
+let editingId = null;
+let scheduledTimers = [];
+
+// ── INIT ──
+document.addEventListener('DOMContentLoaded', () => {
+  renderToday();
+  renderList();
+  renderCalendar();
+  applySettings();
+  scheduleAll();
+  updateStatsCount();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  // Set today as default date in form
+  document.getElementById('f-date').value = todayStr();
+});
+
+// ── UTILS ──
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+function formatDate(str) {
+  const [y, m, d] = str.split('-');
+  return `${d}/${m}/${y}`;
+}
+function formatDateLong(str) {
+  const d = new Date(str + 'T12:00:00');
+  return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── RENDER TODAY ──
+function renderToday() {
+  const today = todayStr();
+  const d = new Date(today + 'T12:00:00');
+  document.getElementById('today-label').textContent =
+    d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const cnt = comps.filter(c => c.date === today && !c.done).length;
+  document.getElementById('today-count').textContent = cnt + ' compromisso' + (cnt !== 1 ? 's' : '');
+}
+
+// ── RENDER LIST ──
+function renderList() {
+  const list = document.getElementById('comp-list');
+  const today = todayStr();
+  const sorted = [...comps]
+    .filter(c => c.date >= today)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+  if (!sorted.length) {
+    list.innerHTML = `<div class="empty">
+      <div class="empty-icon">🗓️</div>
+      <div class="empty-title">Nenhum compromisso</div>
+      <div class="empty-text">Toque no + para adicionar<br>seu primeiro compromisso.</div>
+    </div>`;
+    return;
+  }
+
+  let lastDate = null;
+  list.innerHTML = '';
+  sorted.forEach(c => {
+    if (c.date !== lastDate) {
+      const sec = document.createElement('div');
+      sec.className = 'section-header';
+      sec.style.marginTop = lastDate ? '20px' : '0';
+      const isToday = c.date === today;
+      sec.innerHTML = `<span class="section-title">${isToday ? '📍 Hoje' : formatDate(c.date)}</span>`;
+      list.appendChild(sec);
+      lastDate = c.date;
+    }
+    list.appendChild(makeCard(c));
+  });
+}
+
+function makeCard(c) {
+  const div = document.createElement('div');
+  div.className = `comp-card priority-${c.priority}${c.done ? ' done' : ''}`;
+  div.dataset.id = c.id;
+  const catClass = { licitacao:'cat-licitacao', producao:'cat-producao', reuniao:'cat-reuniao', pessoal:'cat-pessoal' }[c.category] || '';
+  const catLabel = { licitacao:'📄 Licitação', producao:'🏭 Produção', reuniao:'🤝 Reunião', pessoal:'👤 Pessoal', outro:'📌 Outro' }[c.category] || c.category;
+  div.innerHTML = `
+    <div class="comp-time">${c.time}</div>
+    <div class="comp-body">
+      <div class="comp-title">${escHtml(c.title)}</div>
+      ${c.desc ? `<div class="comp-desc">${escHtml(c.desc)}</div>` : ''}
+      <div class="comp-tags">
+        <span class="tag ${catClass}">${catLabel}</span>
+        ${c.priority === 'alta' ? '<span class="tag" style="background:#2e1e1e;color:#f87171">🔴 Alta</span>' : ''}
+      </div>
+    </div>
+    <div class="comp-actions">
+      <button class="btn-icon done-btn" title="${c.done ? 'Reabrir' : 'Concluir'}" onclick="toggleDone('${c.id}')">${c.done ? '↩' : '✓'}</button>
+      <button class="btn-icon" title="Editar" onclick="editComp('${c.id}')">✎</button>
+      <button class="btn-icon del-btn" title="Excluir" onclick="deleteComp('${c.id}')">✕</button>
+    </div>`;
+  return div;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── ACTIONS ──
+function toggleDone(id) {
+  const c = comps.find(x => x.id === id);
+  if (!c) return;
+  c.done = !c.done;
+  save(); renderList(); renderToday(); renderCalendar();
+  toast(c.done ? '✅ Marcado como concluído' : '↩ Reaberto');
+}
+
+function deleteComp(id) {
+  if (!confirm('Excluir este compromisso?')) return;
+  comps = comps.filter(x => x.id !== id);
+  save(); renderList(); renderToday(); renderCalendar(); updateStatsCount();
+  toast('🗑 Compromisso excluído');
+}
+
+function editComp(id) {
+  const c = comps.find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Editar Compromisso';
+  document.getElementById('f-title').value = c.title;
+  document.getElementById('f-desc').value = c.desc || '';
+  document.getElementById('f-date').value = c.date;
+  document.getElementById('f-time').value = c.time;
+  document.getElementById('f-cat').value = c.category;
+  document.getElementById('f-prio').value = c.priority;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+// ── MODAL ──
+function openModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Novo Compromisso';
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-date').value = selectedCalDay || todayStr();
+  document.getElementById('f-time').value = '';
+  document.getElementById('f-cat').value = 'licitacao';
+  document.getElementById('f-prio').value = 'media';
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(() => document.getElementById('f-title').focus(), 100);
+}
+
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+function closeModalBg(e) { if (e.target === document.getElementById('modal-bg')) closeModal(); }
+
+function saveComp() {
+  const title = document.getElementById('f-title').value.trim();
+  const date  = document.getElementById('f-date').value;
+  const time  = document.getElementById('f-time').value;
+  if (!title) { toast('⚠️ Informe o título'); return; }
+  if (!date)  { toast('⚠️ Informe a data'); return; }
+  if (!time)  { toast('⚠️ Informe o horário'); return; }
+
+  if (editingId) {
+    const c = comps.find(x => x.id === editingId);
+    Object.assign(c, { title, desc: document.getElementById('f-desc').value.trim(),
+      date, time, category: document.getElementById('f-cat').value,
+      priority: document.getElementById('f-prio').value });
+  } else {
+    comps.push({ id: uid(), title, desc: document.getElementById('f-desc').value.trim(),
+      date, time, category: document.getElementById('f-cat').value,
+      priority: document.getElementById('f-prio').value, done: false,
+      created: new Date().toISOString() });
+  }
+  save(); closeModal(); renderList(); renderToday(); renderCalendar();
+  scheduleAll(); updateStatsCount();
+  toast(editingId ? '✏️ Compromisso atualizado' : '✅ Compromisso salvo');
+}
+
+function save() { localStorage.setItem('comps', JSON.stringify(comps)); }
+
+// ── CALENDAR ──
+function changeMonth(d) { calDate.setMonth(calDate.getMonth() + d); renderCalendar(); }
+
+function renderCalendar() {
+  const y = calDate.getFullYear(), m = calDate.getMonth();
+  document.getElementById('cal-month-label').textContent =
+    new Date(y, m, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const first = new Date(y, m, 1).getDay();
+  const days  = new Date(y, m + 1, 0).getDate();
+  const today = todayStr();
+
+  const datesWithComps = new Set(comps.filter(c => !c.done).map(c => c.date));
+
+  // prev month filler
+  const prevDays = new Date(y, m, 0).getDate();
+  for (let i = first - 1; i >= 0; i--) {
+    const d = document.createElement('div');
+    d.className = 'cal-day other-month';
+    d.textContent = prevDays - i;
+    grid.appendChild(d);
+  }
+  for (let d = 1; d <= days; d++) {
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const div = document.createElement('div');
+    div.className = 'cal-day' + (dateStr === today ? ' today' : '') + (dateStr === selectedCalDay ? ' selected' : '');
+    div.textContent = d;
+    if (datesWithComps.has(dateStr)) {
+      const dot = document.createElement('div'); dot.className = 'cal-dot'; div.appendChild(dot);
+    }
+    div.onclick = () => selectCalDay(dateStr);
+    grid.appendChild(div);
+  }
+  if (selectedCalDay) renderCalEvents(selectedCalDay);
+}
+
+function selectCalDay(dateStr) {
+  selectedCalDay = dateStr;
+  renderCalendar();
+  renderCalEvents(dateStr);
+}
+
+function renderCalEvents(dateStr) {
+  const list = document.getElementById('cal-comp-list');
+  document.getElementById('cal-events-label').textContent = formatDate(dateStr);
+  const dayComps = comps.filter(c => c.date === dateStr).sort((a,b) => a.time.localeCompare(b.time));
+  if (!dayComps.length) {
+    list.innerHTML = `<div class="empty" style="padding:24px">
+      <div class="empty-icon">😴</div>
+      <div class="empty-title">Dia livre</div>
+      <div class="empty-text">Nenhum compromisso nesta data.</div>
+    </div>`;
+    return;
+  }
+  list.innerHTML = '';
+  dayComps.forEach(c => list.appendChild(makeCard(c)));
+}
+
+// ── TABS ──
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const names = ['list', 'calendar', 'settings'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  ['list','calendar','settings'].forEach(n => {
+    document.getElementById('view-' + n).classList.toggle('active', n === name);
+  });
+  if (name === 'calendar') renderCalendar();
+}
+
+// ── NOTIFICATIONS ──
+async function toggleNotifications() {
+  if (!('Notification' in window)) { toast('⚠️ Seu navegador não suporta notificações'); return; }
+  if (Notification.permission === 'granted') {
+    settings.notifOn = !settings.notifOn;
+  } else if (Notification.permission === 'denied') {
+    toast('🚫 Notificações bloqueadas. Habilite nas configurações do navegador.');
+    return;
+  } else {
+    const p = await Notification.requestPermission();
+    if (p === 'granted') { settings.notifOn = true; }
+    else { toast('❌ Permissão negada'); return; }
+  }
+  saveSettings(); applySettings(); scheduleAll();
+  toast(settings.notifOn ? '🔔 Notificações ativadas!' : '🔕 Notificações desativadas');
+}
+
+function applySettings() {
+  const btn = document.getElementById('notif-btn');
+  const toggle = document.getElementById('toggle-notif');
+  const on = settings.notifOn && Notification.permission === 'granted';
+  btn.className = on ? 'active' : '';
+  btn.innerHTML = on ? '🔔 Alertas ativos' : '🔕 Ativar alertas';
+  toggle.classList.toggle('on', on);
+  document.getElementById('toggle-prev').classList.toggle('on', !!settings.prevDay);
+  document.getElementById('antecip-select').value = settings.antecip || 10;
+}
+
+function togglePrev() {
+  settings.prevDay = !settings.prevDay;
+  saveSettings(); applySettings();
+}
+
+function saveSettings() {
+  settings.antecip = parseInt(document.getElementById('antecip-select').value);
+  localStorage.setItem('agenda-settings', JSON.stringify(settings));
+}
+
+// ── SCHEDULE NOTIFICATIONS ──
+function scheduleAll() {
+  scheduledTimers.forEach(clearTimeout);
+  scheduledTimers = [];
+  if (!settings.notifOn || Notification.permission !== 'granted') return;
+  const now = Date.now();
+  const antecip = (settings.antecip || 10) * 60 * 1000;
+  comps.filter(c => !c.done).forEach(c => {
+    const compTime = new Date(c.date + 'T' + c.time).getTime();
+    const fireAt = compTime - antecip;
+    if (fireAt > now) {
+      const delay = fireAt - now;
+      scheduledTimers.push(setTimeout(() => {
+        new Notification('📅 Compromisso em breve', {
+          body: `${c.time} — ${c.title}`,
+          icon: 'icon-192.png',
+          badge: 'icon-192.png',
+          tag: c.id
+        });
+      }, delay));
+    }
+    // On-time reminder
+    if (compTime > now) {
+      scheduledTimers.push(setTimeout(() => {
+        new Notification('⏰ Agora: ' + c.title, {
+          body: c.desc || 'Hora do seu compromisso!',
+          icon: 'icon-192.png',
+          tag: c.id + '-now'
+        });
+      }, compTime - now));
+    }
+  });
+}
+
+// ── EXPORT ──
+function exportData() {
+  const blob = new Blob([JSON.stringify(comps, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'agenda-' + todayStr() + '.json';
+  a.click();
+  toast('📥 Dados exportados');
+}
+
+function updateStatsCount() {
+  document.getElementById('stats-count').textContent = comps.length + ' cadastrado' + (comps.length !== 1 ? 's' : '');
+}
+</script>
+</body>
+</html>
